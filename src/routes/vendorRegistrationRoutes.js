@@ -347,9 +347,10 @@ router.post('/vendor-registration-links/:id(\\d+)/copy', ...managerOnly, async (
 
 router.get('/vendor-applications', ...managerOnly, async (req, res, next) => {
   try {
+    const view = req.query.view === 'links' ? 'links' : 'applications';
     const status = ['pending', 'approved', 'rejected'].includes(req.query.status) ? req.query.status : 'pending';
     res.render('vendor-applications/list', {
-      title: 'Vendor Applications', status,
+      title: 'Vendor Applications', view, status,
       applications: await applications.listApplications(status),
       invitations: await applications.listInvitations()
     });
