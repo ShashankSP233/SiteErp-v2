@@ -12,7 +12,7 @@ const upload = multer({
     destination: (_q, _f, cb) => cb(null, uploadDir),
     filename: (_q, f, cb) => cb(null, `${Date.now()}-${Math.round(Math.random() * 1e9)}${path.extname(f.originalname || '').toLowerCase()}`)
   }),
-  limits: { fileSize: env.maxUploadMb * 1024 * 1024 },
+  limits: { fileSize: env.maxUploadMb * 1024 * 1024, files: 20, fields: 120, fieldSize: 100 * 1024 },
   fileFilter: (_q, f, cb) => {
     const exts = ALLOWED[f.mimetype], ext = path.extname(f.originalname || '').toLowerCase();
     if (!exts || !exts.includes(ext)) return cb(new Error('Only image/PDF uploads are allowed.'));

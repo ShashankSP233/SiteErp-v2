@@ -164,6 +164,9 @@
           Vendors
         </a>
       </li>
+      <% if (['admin', 'manager'].includes(currentUser.role)) { %>
+        <li class="nav-item"><a class="nav-link" href="/vendor-applications">Vendor Applications</a></li>
+      <% } %>
 <!--
 
     

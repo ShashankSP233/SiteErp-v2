@@ -13,6 +13,7 @@ const FULL_COLUMNS = `
     pan_no, pan_certificate_file,
     udyam_id,
     bank_account_no, bank_name, ifsc_code, cancelled_cheque_file,
+    registration_data,
     created_at, updated_at`;
 
 const DEFAULT_PREFIX = 'VEN-';
