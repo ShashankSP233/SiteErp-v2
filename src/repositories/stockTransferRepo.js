@@ -555,9 +555,11 @@ async function getTransferForUser(
 
        fs.code AS from_site_code,
        fs.name AS from_site_name,
+       fs.address AS from_site_address,
 
        ts.code AS to_site_code,
        ts.name AS to_site_name,
+       ts.address AS to_site_address,
 
        cu.full_name AS created_by_name,
        du.full_name AS dispatched_by_name

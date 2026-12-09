@@ -735,8 +735,8 @@
       <div class="stn-number"><%= transfer.transfer_number %></div>
     </header>
     <div class="meta">
-      <div><span class="label">From site</span><strong><%= transfer.from_site_code %> - <%= transfer.from_site_name %></strong></div>
-      <div><span class="label">To site</span><strong><%= transfer.to_site_code %> - <%= transfer.to_site_name %></strong></div>
+      <div><span class="label">From site</span><strong><%= transfer.from_site_code %> - <%= transfer.from_site_name %></strong><br><%= transfer.from_site_address || '-' %></div>
+      <div><span class="label">To site</span><strong><%= transfer.to_site_code %> - <%= transfer.to_site_name %></strong><br><%= transfer.to_site_address || '-' %></div>
       <div><span class="label">Status</span><%= transfer.status.replaceAll('_', ' ') %></div>
       <div><span class="label">Created</span><%= new Date(transfer.created_at).toLocaleString() %></div>
       <div><span class="label">Prepared by</span><%= transfer.created_by_name || '-' %></div>
