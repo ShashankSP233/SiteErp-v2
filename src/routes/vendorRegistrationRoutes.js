@@ -165,17 +165,17 @@ function renderRegistrationForm(res, invitation, token, values = {}, formErrors 
 
 function submissionErrors(data, files) {
   const errors = [];
-  const gstins = String(data.gstin || '').split(/[\n,;]/).map(x => x.toUpperCase().replace(/\s/g, '')).filter(Boolean);
+  const gstins = String(data.gstin || '').split(/[\n,;]/).map(x => x.toUpperCase().replace(/[^A-Z0-9]/g, '')).filter(Boolean);
   if (!gstins.length || gstins.some(x => !GST_RE.test(x))) errors.push('Enter a valid GSTIN for each State registration.');
   data.gstin = gstins.join('\n');
   const suggestedPan = gstins[0] && GST_RE.test(gstins[0]) ? gstins[0].slice(2, 12) : '';
-  data.pan = String(data.pan || suggestedPan).toUpperCase().replace(/\s/g, '');
+  data.pan = String(data.pan || suggestedPan).toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (!PAN_RE.test(data.pan)) errors.push('Enter a valid 10-character PAN.');
   data.bankName = String(data.bankName || '').trim();
   if (!data.bankName) errors.push('Bank name is required.');
   const account = String(data.accountNumber || '').replace(/[\s-]/g, '');
   if (!/^[0-9]{9,18}$/.test(account)) errors.push('Enter an account number containing 9 to 18 digits.');
-  data.ifsc = String(data.ifsc || '').toUpperCase().replace(/\s/g, '');
+  data.ifsc = String(data.ifsc || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (!IFSC_RE.test(data.ifsc)) errors.push('Enter a valid 11-character IFSC code.');
   data.udyamNumber = String(data.udyamNumber || '').toUpperCase().replace(/\s/g, '');
   if (data.udyamNumber && !UDYAM_RE.test(data.udyamNumber)) errors.push('Enter a valid Udyam number (format UDYAM-XX-00-0000000).');
