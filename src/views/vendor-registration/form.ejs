@@ -4,7 +4,7 @@
     <p class="text-muted">Complete the sections that apply to your firm. Your application will be reviewed by DDIL Procurement before registration.</p>
   </div>
   <div class="alert alert-info">Registration link issued for <strong><%= invitation.vendor_name %></strong>. You can submit up to five applications using this link.</div>
-  <% if (formErrors && formErrors.length) { %><div class="alert alert-danger"><strong>Please correct the following:</strong><ul class="mb-0"><% formErrors.forEach(e => { %><li><%= e %></li><% }); %></ul></div><% } %>
+  <% if (formErrors && formErrors.length) { %><div class="alert alert-danger"><strong>Please correct the following:</strong><ul class="mb-0"><% formErrors.forEach(e => { %><li><%= e %></li><% }); %></ul><div class="mt-2 small">For security, attached documents are not kept after an error. Please attach them again before resubmitting.</div></div><% } %>
   <form method="post" action="/vendor-registration/<%= token %>?_csrf=<%= csrfToken %>" enctype="multipart/form-data">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <% sections.forEach((section, sectionIndex) => { %>
@@ -15,7 +15,7 @@
             <% if (type === 'file') { %>
               <div class="col-12 col-md-6"><label class="form-label" for="doc_<%= field.uploadIndex %>"><%= label %><%= required ? ' *' : '' %><span class="text-danger file-required-marker d-none"> *</span></label>
                 <input class="form-control vendor-document" id="doc_<%= field.uploadIndex %>" type="file" name="doc_<%= field.uploadIndex %>" accept=".pdf,.jpg,.jpeg,.png,.webp" multiple <%= required ? 'required' : '' %><% if (field[5]) { %> data-required-when="<%= field[5] %>"<% } %>>
-                <div class="form-text">PDF, JPG, PNG or WEBP; up to 5 MB per file.</div>
+                <div class="form-text">PDF, JPG, PNG or WEBP; up to <%= maxUploadMb %> MB per file.</div>
               </div>
             <% } else if (type === 'checkboxes') { %>
               <div class="col-12"><fieldset><legend class="form-label fs-6"><%= label %></legend><div class="row g-2">
@@ -25,17 +25,17 @@
               <div class="col-12 <%= type === 'textarea' ? '' : 'col-md-6' %>"<% if (field[5]) { %> data-visible-when="<%= field[5] %>"<% } %>>
                 <label class="form-label" for="<%= key %>"><%= label %><%= required ? ' *' : '' %><span class="text-danger dependent-required-marker d-none"> *</span></label>
                 <% if (type === 'textarea') { %>
-                  <textarea class="form-control" id="<%= key %>" name="<%= key %>" rows="3" maxlength="5000"><%= formValues?.[key] || '' %></textarea>
+                  <textarea class="form-control" id="<%= key %>" name="<%= key %>" rows="3" maxlength="5000" <%= required ? 'required' : '' %>><%= formValues?.[key] || '' %></textarea>
                 <% } else if (type === 'select') { %>
                   <select class="form-select" id="<%= key %>" name="<%= key %>"><option value="">Select</option><% choices.split('|').forEach(option => { %><option <%= formValues?.[key] === option ? 'selected' : '' %>><%= option %></option><% }); %></select>
                 <% } else { %>
-                  <input class="form-control" id="<%= key %>" name="<%= key %>" type="<%= type %>" maxlength="<%= key === 'pan' ? 10 : (key === 'ifsc' ? 11 : 500) %>"
+                  <input class="form-control" id="<%= key %>" name="<%= key %>" type="<%= type === 'url' ? 'text' : type %>"<%- type === 'url' ? ' inputmode="url" placeholder="www.example.com"' : '' %> maxlength="<%- key === 'pan' ? 10 : (key === 'ifsc' ? 11 : 500) %>"
                     value="<%= formValues?.[key] || (key === 'legalName' ? invitation.vendor_name : (key === 'companyEmail' ? (invitation.vendor_email || '') : '')) %>" <%= required ? 'required' : '' %>
-                    <%= key === 'pan' ? 'pattern="[A-Za-z]{5}[0-9]{4}[A-Za-z]" title="10 characters: 5 letters, 4 digits, 1 letter (e.g. ABCDE1234F)" autocapitalize="characters"' : '' %>
-                    <%= key === 'ifsc' ? 'pattern="[A-Za-z]{4}0[A-Za-z0-9]{6}" title="11 characters, e.g. SBIN0001234" autocapitalize="characters"' : '' %>
-                    <%= key === 'accountNumber' ? 'inputmode="numeric" pattern="[0-9 \\-]{9,24}"' : '' %>
-                    <%= key === 'udyamNumber' ? 'pattern="[Uu][Dd][Yy][Aa][Mm]-[A-Za-z]{2}-[0-9]{2}-[0-9]{7}" title="Format UDYAM-XX-00-0000000"' : '' %>
-                    <%= key === 'companyEmail' ? 'autocomplete="email"' : '' %>>
+                    <%- key === 'pan' ? 'pattern="[A-Za-z]{5}[0-9]{4}[A-Za-z]" title="10 characters: 5 letters, 4 digits, 1 letter (e.g. ABCDE1234F)" autocapitalize="characters"' : '' %>
+                    <%- key === 'ifsc' ? 'pattern="[A-Za-z]{4}0[A-Za-z0-9]{6}" title="11 characters, e.g. SBIN0001234" autocapitalize="characters"' : '' %>
+                    <%- key === 'accountNumber' ? 'inputmode="numeric" pattern="[0-9 \\-]{9,24}"' : '' %>
+                    <%- key === 'udyamNumber' ? 'pattern="[Uu][Dd][Yy][Aa][Mm]-[A-Za-z]{2}-[0-9]{2}-[0-9]{7}" title="Format UDYAM-XX-00-0000000"' : '' %>
+                    <%- key === 'companyEmail' ? 'autocomplete="email"' : '' %>>
                 <% } %>
               </div>
             <% } %>
@@ -68,16 +68,43 @@
   }
   gstin.addEventListener('input', suggestPan);
   var codeInputs = [pan, document.getElementById('ifsc')].filter(Boolean);
+  var udyam = document.getElementById('udyamNumber');
   function cleanCodeInputs() {
     codeInputs.forEach(function (input) {
       var cleaned = cleanCode(input.value);
       if (cleaned !== input.value) input.value = cleaned;
     });
+    if (udyam) {
+      var cleanedUdyam = udyam.value.toUpperCase().replace(/[^A-Z0-9-]/g, '');
+      if (cleanedUdyam !== udyam.value) udyam.value = cleanedUdyam;
+    }
   }
-  codeInputs.forEach(function (input) { input.addEventListener('input', cleanCodeInputs); });
+  codeInputs.concat(udyam ? [udyam] : []).forEach(function (input) { input.addEventListener('input', cleanCodeInputs); });
+
+  // Check attachment size and count in the browser, so the vendor is not sent back after a long upload.
+  var maxFiles = <%= Number(maxFiles) %>;
+  var maxBytes = <%= Number(maxUploadMb) %> * 1024 * 1024;
+  var documentInputs = Array.prototype.slice.call(document.querySelectorAll('.vendor-document'));
+  function checkDocuments() {
+    var total = 0;
+    documentInputs.forEach(function (input) {
+      var message = '';
+      Array.prototype.forEach.call(input.files || [], function (file) {
+        total++;
+        if (file.size > maxBytes && !message) message = '"' + file.name + '" is larger than ' + (maxBytes / 1048576) + ' MB.';
+      });
+      input.setCustomValidity(message);
+    });
+    if (total > maxFiles) {
+      var last = documentInputs.filter(function (input) { return input.files && input.files.length; }).pop();
+      if (last) last.setCustomValidity('You can attach up to ' + maxFiles + ' files in total (currently ' + total + ').');
+    }
+  }
+  documentInputs.forEach(function (input) { input.addEventListener('change', checkDocuments); });
+
   // Runs before the browser's built-in validation when Submit is clicked.
   var submitButton = document.querySelector('form button[type=submit]');
-  if (submitButton) submitButton.addEventListener('click', cleanCodeInputs);
+  if (submitButton) submitButton.addEventListener('click', function () { cleanCodeInputs(); checkDocuments(); });
   cleanCodeInputs();
   function updateDependentFields() {
     document.querySelectorAll('[data-visible-when]').forEach(function (wrapper) {

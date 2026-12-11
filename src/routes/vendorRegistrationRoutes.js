@@ -8,12 +8,12 @@ const applications = require('../repositories/vendorApplicationRepo');
 const vendors = require('../repositories/vendorRepo');
 const { logAudit } = require('../repositories/auditRepo');
 const { requireAuth, requireRole } = require('../middleware/auth');
-const { upload, uploadDir } = require('../middleware/upload');
+const { registrationUpload: registrationMulter, REGISTRATION_MAX_FILES, uploadDir } = require('../middleware/upload');
 
 const router = express.Router();
 const managerOnly = [requireAuth, requireRole('admin', 'manager')];
-const registrationUpload = upload.any();
-const MAX_FILES = 20;
+const registrationUpload = registrationMulter.any();
+const MAX_FILES = REGISTRATION_MAX_FILES;
 const IP_HASH_KEY = env.sessionSecret;
 const LINK_ENCRYPTION_KEY = crypto.createHash('sha256').update(`site-erp vendor invitation:${env.sessionSecret}`).digest();
 const INVITATION_RETENTION_SWEEP = setInterval(() => {
@@ -157,9 +157,18 @@ function formData(body) {
   return out;
 }
 
+// A rejected submission should not count towards the one-per-minute limit.
+function releaseRateClaim(req) {
+  const claim = req.vendorRateClaim;
+  if (!claim) return;
+  req.vendorRateClaim = null;
+  applications.releaseSubmission(claim.ipHash, claim.now).catch(err => console.error('[vendor registration] rate-limit release failed:', err.message));
+}
+
 function renderRegistrationForm(res, invitation, token, values = {}, formErrors = [], status = 200) {
   return res.status(status).render('vendor-registration/form', {
-    title: 'Vendor Registration', sections, invitation, token, formValues: values, formErrors
+    title: 'Vendor Registration', sections, invitation, token, formValues: values, formErrors,
+    maxFiles: MAX_FILES, maxUploadMb: env.maxUploadMb
   });
 }
 
@@ -177,7 +186,7 @@ function submissionErrors(data, files) {
   if (!/^[0-9]{9,18}$/.test(account)) errors.push('Enter an account number containing 9 to 18 digits.');
   data.ifsc = String(data.ifsc || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (!IFSC_RE.test(data.ifsc)) errors.push('Enter a valid 11-character IFSC code.');
-  data.udyamNumber = String(data.udyamNumber || '').toUpperCase().replace(/\s/g, '');
+  data.udyamNumber = String(data.udyamNumber || '').toUpperCase().replace(/[^A-Z0-9-]/g, '');
   if (data.udyamNumber && !UDYAM_RE.test(data.udyamNumber)) errors.push('Enter a valid Udyam number (format UDYAM-XX-00-0000000).');
   data.udyamCategory = String(data.udyamCategory || '').trim();
   if (data.udyamNumber && !['Micro', 'Small', 'Medium'].includes(data.udyamCategory)) errors.push('Choose the Udyam category: Micro, Small or Medium.');
@@ -240,11 +249,14 @@ router.post('/vendor-registration/:token([a-f0-9]{64})', async (req, res, next) 
     if (!(await applications.claimSubmission(ipHash, now))) {
       return res.status(429).render('vendor-registration/result', { title: 'Please wait', heading: 'Please wait before submitting again', message: 'Only one vendor application can be submitted from this network address each minute.' });
     }
+    req.vendorRateClaim = { ipHash, now };
     next();
   } catch (err) { next(err); }
 }, (req, res, next) => {
   registrationUpload(req, res, (err) => {
     if (err) {
+      releaseRateClaim(req);
+      (req.files || []).forEach(f => fs.promises.unlink(f.path).catch(() => {}));
       const message = err.code === 'LIMIT_FILE_SIZE' ? `Each file must be no larger than ${env.maxUploadMb} MB.` : err.code === 'LIMIT_FILE_COUNT' ? `You can attach up to ${MAX_FILES} files.` : err.message;
       return renderRegistrationForm(res, req.vendorInvitation, req.params.token, formData(req.body), [message], 400);
     }
@@ -252,7 +264,7 @@ router.post('/vendor-registration/:token([a-f0-9]{64})', async (req, res, next) 
   });
 }, async (req, res, next) => {
   const files = req.files || [];
-  const cleanup = () => files.forEach(f => fs.promises.unlink(f.path).catch(() => {}));
+  const cleanup = () => { releaseRateClaim(req); files.forEach(f => fs.promises.unlink(f.path).catch(() => {})); };
   try {
     if (files.length > MAX_FILES) {
       cleanup(); return renderRegistrationForm(res, req.vendorInvitation, req.params.token, formData(req.body), [`You can attach up to ${MAX_FILES} files.`], 400);

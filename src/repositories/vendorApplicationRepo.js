@@ -104,4 +104,9 @@ async function claimSubmission(ipHash, nowEpoch) {
   return r.rows.length > 0;
 }
 
-module.exports = { createApplication, createInvitation, getActiveInvitationForCopy, restoreInvitationToken, findInvitation, cleanupExpiredInvitations, listInvitations, listApplications, getApplication, getDocument, setDecision, claimSubmission };
+/** Give back a claim taken by claimSubmission when the submission was rejected, so the vendor can fix errors and resubmit at once. */
+async function releaseSubmission(ipHash, claimedEpoch) {
+  await db.query('DELETE FROM vendor_registration_rate_limits WHERE ip_hash=? AND last_submitted_epoch=?', [ipHash, claimedEpoch]);
+}
+
+module.exports = { createApplication, createInvitation, getActiveInvitationForCopy, restoreInvitationToken, findInvitation, cleanupExpiredInvitations, listInvitations, listApplications, getApplication, getDocument, setDecision, claimSubmission, releaseSubmission };
