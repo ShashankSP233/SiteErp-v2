@@ -9,7 +9,7 @@ async function createApplication({ companyName, contactEmail, data, documents, i
     const accepted = await tx.query(
       `UPDATE vendor_registration_links
           SET submission_count=submission_count+1,
-              expired_epoch=CASE WHEN submission_count+1 >= max_submissions THEN ? ELSE NULL END
+              expired_epoch=CASE WHEN submission_count+1 >= max_submissions THEN CAST(? AS BIGINT) ELSE NULL END
         WHERE id=? AND token_hash=? AND expired_epoch IS NULL AND submission_count < max_submissions
         RETURNING id`, [nowEpoch, invitationLinkId, tokenHash]);
     if (!accepted.rows.length) {
