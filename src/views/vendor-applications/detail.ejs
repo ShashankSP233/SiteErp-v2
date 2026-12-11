@@ -1,0 +1,24 @@
+<%
+function rows(obj, prefix) {
+  const esc = x => String(x).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  return Object.entries(obj || {}).filter(([k]) => !['declarationAccepted'].includes(k)).map(([k,v]) => {
+    const label = k.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase());
+    if (v && typeof v === 'object') return `<div class="mb-3"><strong>${esc(label)}</strong>${Array.isArray(v) ? `<div>${v.map(x => `<div>${esc(x)}</div>`).join('')}</div>` : rows(v, label)}</div>`;
+    return `<div class="row border-bottom py-2"><div class="col-md-4 fw-semibold">${esc(label)}</div><div class="col-md-8" style="white-space:pre-wrap">${v == null || v === '' ? '—' : esc(v)}</div></div>`;
+  }).join('');
+}
+%>
+<div class="container-fluid py-3"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div><h1 class="h3 mb-1"><%= application.company_name %></h1><div class="text-muted">Application #<%= application.id %> · Submitted <%= new Date(application.submitted_at).toLocaleString() %></div></div>
+  <a href="/vendor-applications" class="btn btn-outline-secondary">Back to applications</a></div>
+  <% if (application.vendor_id) { %><div class="alert alert-success">Approved and added to vendor master. <a href="/vendors/<%= application.vendor_id %>">View vendor record</a></div><% } %>
+  <div class="row g-4"><div class="col-lg-8"><div class="card shadow-sm"><div class="card-header"><strong>Submitted registration details</strong></div><div class="card-body"><%- rows(application.data) %></div></div>
+    <% if (application.documents.length) { %><div class="card shadow-sm mt-4"><div class="card-header"><strong>Supporting documents</strong></div><div class="list-group list-group-flush"><% application.documents.forEach(d => { %><a class="list-group-item list-group-item-action d-flex justify-content-between" href="/vendor-applications/<%= application.id %>/documents/<%= d.id %>"><span><%= d.document_type %> — <%= d.original_name %></span><span><%= Math.ceil(d.file_size/1024) %> KB</span></a><% }); %></div></div><% } %>
+  </div><div class="col-lg-4"><div class="card shadow-sm"><div class="card-header"><strong>Review</strong></div><div class="card-body"><p>Status: <strong><%= application.status %></strong></p>
+    <% if (application.status === 'pending') { %><form method="post" action="/vendor-applications/<%= application.id %>/decision"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <label class="form-label" for="notes">Review notes</label><textarea class="form-control mb-3" id="notes" name="notes" rows="4" maxlength="2000"></textarea>
+      <button class="btn btn-success w-100 mb-2" name="decision" value="approve" type="submit">Approve and add vendor</button>
+      <button class="btn btn-outline-danger w-100" name="decision" value="reject" type="submit">Reject application</button>
+    </form><% } else { %><div><strong>Reviewed:</strong> <%= application.reviewed_at ? new Date(application.reviewed_at).toLocaleString() : '—' %></div><div class="mt-2"><strong>Notes:</strong><br><%= application.review_notes || '—' %></div><% } %>
+  </div></div></div></div>
+</div>

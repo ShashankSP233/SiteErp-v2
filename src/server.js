@@ -51,6 +51,9 @@ app.use(helmet({
     }
   }
 }));
+morgan.token('url', (req) => String(req.originalUrl || req.url)
+  .replace(/(\/vendor-registration\/)[a-f0-9]{64}(?=\/|\?|$)/g, '$1[redacted]')
+  .replace(/([?&]_csrf=)[^&]+/g, '$1[redacted]'));
 app.use(morgan('dev'));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
@@ -132,6 +135,7 @@ app.use(require('./routes/stockTransferRoutes'));
 app.use(require('./routes/stockReceiveRoutes'));
 app.use(require('./routes/stockTransferListRoutes'));
 app.use(require('./routes/vendorRoutes'));
+app.use(require('./routes/vendorRegistrationRoutes'));
 app.use(require('./routes/poRoutes'));
 app.use(require('./routes/grnRoutes'));
 app.use(require('./routes/labelRoutes'));

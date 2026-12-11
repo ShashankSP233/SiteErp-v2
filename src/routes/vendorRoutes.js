@@ -196,7 +196,8 @@ router.get('/vendors/:id(\\d+)', ...managerOnly, async (req, res, next) => {
         if (!vendor) {
             return res.status(404).render('errors/404', { title: 'Vendor not found' });
         }
-        res.render('vendors/detail', { title: vendor.name, vendor });
+        const registration = vendor.registration_data ? JSON.parse(vendor.registration_data) : null;
+        res.render('vendors/detail', { title: vendor.name, vendor, registrationApplicationId: registration?.applicationId || null });
     } catch (err) {
         next(err);
     }
